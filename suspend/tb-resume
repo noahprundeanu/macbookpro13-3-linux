@@ -1,0 +1,31 @@
+#!/bin/bash
+modprobe acpi_call 2>/dev/null
+c(){ printf '%s\n' "$1" > /proc/acpi/call; }
+m(){ logger -p user.err "TBSTEP $1"; }
+w(){ echo $(( (0x$(setpci -s $1 CAP_EXP+12.w) >> 4) & 0x3f )); }
+u(){ lspci | grep -c 'Thunderbolt 3 USB'; }
+low(){ for p in "$@"; do c "\\_SB.SGOV 0x010700$p 0x0"; c "\\_SB.SGDO 0x010700$p"; done; }
+rel(){ for p in "$@"; do c "\\_SB.SGDI 0x010700$p"; done; }
+up(){ [ "$(w 00:01.1)" != 0 ] && [ "$(w 00:01.2)" != 0 ]; }
+m resume-start
+sleep 1
+m "widths at resume $(w 00:01.1) $(w 00:01.2)"
+for a in 1 2 3; do
+  low 04 05 07 08
+  sleep $((a*3+3))
+  rel 04 05
+  for i in $(seq 1 24); do sleep 0.25; up && break; done
+  m "link attempt $a: widths $(w 00:01.1) $(w 00:01.2)"
+  up && break
+done
+sleep 1
+rel 07 08
+sleep 3
+p1=; p2=; n=0
+[ "$(w 00:01.1)" != 0 ] && p1=0000:04:00.0
+[ "$(w 00:01.2)" != 0 ] && p2=0000:7a:00.0
+for d in $p1 $p2; do
+  [ -e /sys/bus/pci/devices/$d ] && { echo 1 > /sys/bus/pci/devices/$d/remove; n=1; }
+done
+if [ $n = 1 ]; then echo 1 > /sys/bus/pci/rescan; sleep 2; else m "no controller link up, skipping rescan"; fi
+m "resume-done usb ctrls $(u)"

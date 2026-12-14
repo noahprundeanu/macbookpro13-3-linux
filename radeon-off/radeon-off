@@ -1,0 +1,9 @@
+#!/bin/sh
+# Power off the Radeon through vga_switcheroo (the gmux cuts its power) when the panel is on the
+# Intel GPU. Runs at boot before the graphical session, so the compositor never opens the Radeon.
+S=/sys/kernel/debug/vgaswitcheroo/switch
+for i in $(seq 1 30); do [ -e $S ] && break; sleep 1; done
+[ -e $S ] || { logger -t radeon-off "no vga_switcheroo after 30 s"; exit 0; }
+grep -q 'IGD:+' $S || { logger -t radeon-off "Intel GPU not active, leaving GPUs alone"; exit 0; }
+echo OFF > $S
+logger -t radeon-off "$(tr '\n' ' ' < $S)"

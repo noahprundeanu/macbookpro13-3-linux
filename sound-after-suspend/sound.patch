@@ -1,0 +1,155 @@
+diff --git a/patch_cirrus/cirrus_apple.h b/patch_cirrus/cirrus_apple.h
+index 13366b6..69a7713 100644
+--- a/patch_cirrus/cirrus_apple.h
++++ b/patch_cirrus/cirrus_apple.h
+@@ -3197,6 +3197,25 @@ static int cs8409_apple(struct hda_codec *codec)
+         //struct hda_pcm_stream *hinfo = NULL;
+ 
+         myprintk("snd_hda_intel: Patching for CS8409 Apple - explicit %d\n", explicit);
++        if (codec->core.subsystem_id == 0x10138409) {
++                /* codec came back from S3 without the firmware-programmed ID and pin defaults */
++                static const struct hda_pintbl resume_pins[] = {
++                        { 0x24, 0x90100110 }, { 0x25, 0x90100111 },
++                        { 0x2c, 0x002b4020 }, { 0x3c, 0x00ab9030 },
++                        { 0x44, 0xa0a60100 },
++                        { 0x26, 0x400000f0 }, { 0x27, 0x400000f0 }, { 0x28, 0x400000f0 }, { 0x29, 0x400000f0 },
++                        { 0x2a, 0x400000f0 }, { 0x2b, 0x400000f0 }, { 0x2d, 0x400000f0 }, { 0x2e, 0x400000f0 },
++                        { 0x2f, 0x400000f0 }, { 0x30, 0x400000f0 }, { 0x31, 0x400000f0 }, { 0x32, 0x400000f0 },
++                        { 0x33, 0x400000f0 }, { 0x34, 0x400000f0 }, { 0x35, 0x400000f0 }, { 0x36, 0x400000f0 },
++                        { 0x37, 0x400000f0 }, { 0x38, 0x400000f0 }, { 0x39, 0x400000f0 }, { 0x3a, 0x400000f0 },
++                        { 0x3b, 0x400000f0 }, { 0x3d, 0x400000f0 }, { 0x3e, 0x400000f0 }, { 0x3f, 0x400000f0 },
++                        { 0x40, 0x400000f0 }, { 0x41, 0x400000f0 }, { 0x42, 0x400000f0 }, { 0x43, 0x400000f0 },
++                        { 0x45, 0x400000f0 },
++                        { }
++                };
++                codec->core.subsystem_id = 0x106b3900;
++                snd_hda_apply_pincfgs(codec, resume_pins);
++        }
+         //mycodec_info(codec, "Patching for CS8409 Apple - %d\n", explicit);
+ 
+         //dump_stack();
+@@ -3249,7 +3268,7 @@ static int cs8409_apple(struct hda_codec *codec)
+         // for the moment just replicate the ifs being used
+         // at the moment seem to get some crash if dont have a known subsystem id
+         fixup_found = 0;
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+                 // macbook pro 14,3
+                 fixup_found = 1;
+         }
+@@ -3342,7 +3361,7 @@ static int cs8409_apple(struct hda_codec *codec)
+ 	spec->gpio_dir = spec->scodecs[CS8409_CODEC0]->reset_gpio;
+ 	spec->gpio_data = 0;
+ 	//spec->gpio_mask = 0x03f;
+-	if (codec->core.subsystem_id == 0x106b3900) {
++	if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+ 		spec->gpio_mask = 0x07;
+ 	}
+ 	else if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600) {
+diff --git a/patch_cirrus/patch_cirrus_apple.h b/patch_cirrus/patch_cirrus_apple.h
+index 013295d..65ff892 100644
+--- a/patch_cirrus/patch_cirrus_apple.h
++++ b/patch_cirrus/patch_cirrus_apple.h
+@@ -3219,7 +3219,7 @@ static int patch_cs8409_apple(struct hda_codec *codec)
+         // for the moment just replicate the ifs being used
+         // at the moment seem to get some crash if dont have a known subsystem id
+         fixup_found = 0;
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+                 // macbook pro 14,3
+                 fixup_found = 1;
+         }
+@@ -3295,7 +3295,7 @@ static int patch_cs8409_apple(struct hda_codec *codec)
+ 	spec->gpio_dir = spec->scodecs[CS8409_CODEC0]->reset_gpio;
+ 	spec->gpio_data = 0;
+ 	//spec->gpio_mask = 0x03f;
+-	if (codec->core.subsystem_id == 0x106b3900) {
++	if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+ 		spec->gpio_mask = 0x07;
+ 	}
+ 	else if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600) {
+diff --git a/patch_cirrus/patch_cirrus_new84.h b/patch_cirrus/patch_cirrus_new84.h
+index 890b0b4..b7a853b 100644
+--- a/patch_cirrus/patch_cirrus_new84.h
++++ b/patch_cirrus/patch_cirrus_new84.h
+@@ -1134,7 +1134,7 @@ static int cs_8409_boot_setup(struct hda_codec *codec)
+         // so it appears we break up the subsystem_id into 2 parts
+         // a codec vendor id (16 bits) and a subvendor id (8 bits) plus an assembly id
+         // so here the codec vendor is 0x106b, the subvendor id is 0x39 and the assembly id is 0x00
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+                 if (spec->use_data) {
+                         myprintk("snd_hda_intel: cs_8409_boot_setup pre cs_8409_data_config\n");
+ 
+@@ -1177,7 +1177,7 @@ void cs_8409_play_setup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+         myprintk_dbg("snd_hda_intel: cs_8409_play_setup\n");
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+ 		if (spec->use_data) {
+                         //cs_8409_unmute_data(codec);
+                         //cs_8409_volup_data(codec);
+@@ -1213,7 +1213,7 @@ void cs_8409_play_cleanup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+         myprintk_dbg("snd_hda_intel: cs_8409_play_cleanup\n");
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+ 		if (spec->use_data) {
+ 			cs_8409_playstop_data(codec);
+ 		} else {
+@@ -1248,7 +1248,7 @@ void cs_8409_play_cleanup(struct hda_codec *codec)
+ void cs_8409_capture_setup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+-        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || codec->core.subsystem_id == 0x106b3900
++        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || (codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)
+                 || codec->core.subsystem_id == 0x106b1000 || codec->core.subsystem_id == 0x106b0f00 || codec->core.subsystem_id == 0x106b0e00) {
+ 		if (spec->use_data) {
+                         //cs_8409_capture_data(codec);
+@@ -1266,7 +1266,7 @@ void cs_8409_capture_setup(struct hda_codec *codec)
+ void cs_8409_capture_cleanup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+-        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || codec->core.subsystem_id == 0x106b3900
++        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || (codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)
+                 || codec->core.subsystem_id == 0x106b1000 || codec->core.subsystem_id == 0x106b0f00 || codec->core.subsystem_id == 0x106b0e00) {
+ 		if (spec->use_data) {
+                        //cs_8409_capturestop_data(codec);
+@@ -1438,7 +1438,7 @@ static void cs_8409_headset_mike_setup_nouse(struct hda_codec *codec)
+ void cs_8409_headplay_setup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+ 		if (spec->use_data) {
+                         cs_8409_headplay_data(codec);
+ 		} else {
+@@ -1478,7 +1478,7 @@ void cs_8409_headplay_setup(struct hda_codec *codec)
+ void cs_8409_headplay_cleanup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+-        if (codec->core.subsystem_id == 0x106b3900) {
++        if ((codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)) {
+ 		if (spec->use_data) {
+                         cs_8409_headplaystop_data(codec);
+ 		} else {
+@@ -1522,7 +1522,7 @@ void cs_8409_headplay_cleanup(struct hda_codec *codec)
+ void cs_8409_headcapture_setup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+-        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || codec->core.subsystem_id == 0x106b3900
++        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || (codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)
+                 || codec->core.subsystem_id == 0x106b1000 || codec->core.subsystem_id == 0x106b0f00 || codec->core.subsystem_id == 0x106b0e00) {
+ 		if (spec->use_data) {
+                         //cs_8409_headcapture_data(codec);
+@@ -1548,7 +1548,7 @@ void cs_8409_headcapture_setup(struct hda_codec *codec)
+ void cs_8409_headcapture_cleanup(struct hda_codec *codec)
+ {
+         struct cs8409_apple_spec *spec = codec->spec;
+-        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || codec->core.subsystem_id == 0x106b3900
++        if (codec->core.subsystem_id == 0x106b3300 || codec->core.subsystem_id == 0x106b3600 || (codec->core.subsystem_id == 0x106b3900 || codec->core.subsystem_id == 0x10138409)
+                 || codec->core.subsystem_id == 0x106b1000 || codec->core.subsystem_id == 0x106b0f00 || codec->core.subsystem_id == 0x106b0e00) {
+ 		if (spec->use_data) {
+                         //cs_8409_capturestop_data(codec);

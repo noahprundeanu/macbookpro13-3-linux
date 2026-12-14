@@ -1,0 +1,6 @@
+#!/bin/sh
+# Restore the BCM43602 5 GHz front-end pin setup (done by Apple's EFI at cold
+# boot, wiped by S3 power loss). Runs detached so resume isn't held up.
+[ "$1" = post ] || exit 0
+/usr/bin/systemd-run --no-block --collect --unit="wifi-fem-$(date +%s)" /usr/local/sbin/wifi-fem
+exit 0

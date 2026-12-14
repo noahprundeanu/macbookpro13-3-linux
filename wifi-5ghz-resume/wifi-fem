@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""wifi-fem: after a resume, put back the BCM43602 pin setup that Apple's EFI does at cold boot
+and that S3 power loss wipes (measured with wifi-regs.py, fresh boot vs after
+suspend). With brcmfmac unbound: ChipCommon chipcontrol |= 0x00400090,
+GPIO 12-14 as outputs (12 low, 13 and 14 high), PMU chipcontrol[2] bit 19 set
+and bit 30 cleared; then brcmfmac is bound again."""
+import ctypes, glob, mmap, os, struct, subprocess, sys, time
+
+BDF = '0000:03:00.0'
+D = f'/sys/bus/pci/devices/{BDF}'
+DRV = '/sys/bus/pci/drivers/brcmfmac'
+CC, WIN = 0x18000000, 0x80
+CHIPCTL, GPIOOUT, GPIOOUTEN, PMU_CC_ADDR, PMU_CC_DATA = 0x28, 0x64, 0x68, 0x650, 0x654
+
+def log(msg):
+    subprocess.run(['/usr/bin/logger', '-t', 'wifi-fem', msg])
+
+def sysw(path, val):
+    with open(path, 'w') as f:
+        f.write(val)
+
+# let brcmfmac finish its own post-resume re-probe before detaching it
+for _ in range(30):
+    if glob.glob(D + '/net/*'):
+        break
+    time.sleep(1)
+else:
+    log('no Wi-Fi interface after 30 s; restoring the pins anyway')
+time.sleep(2)
+bound = os.path.exists(D + '/driver')
+pc_orig = open(D + '/power/control').read().strip()
+cfg = os.open(D + '/config', os.O_RDWR)
+rd = lambda o: struct.unpack('<I', os.pread(cfg, 4, o))[0]
+wr = lambda o, v: os.pwrite(cfg, struct.pack('<I', v), o)
+win_orig = None
+try:
+    if bound:
+        sysw(DRV + '/unbind', BDF)
+        time.sleep(1)
+    sysw(D + '/power/control', 'on')
+    time.sleep(0.2)
+    win_orig = rd(WIN)
+    wr(WIN, CC)
+    if rd(WIN) != CC:
+        log('BAR0 window did not take; nothing changed'); sys.exit(1)
+    fd = os.open(D + '/resource0', os.O_RDWR | os.O_SYNC)
+    mm = mmap.mmap(fd, 0x1000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+    base = ctypes.addressof(ctypes.c_char.from_buffer(mm))
+    r32 = lambda o: ctypes.c_uint32.from_address(base + o).value
+    def w32(o, v):
+        ctypes.c_uint32.from_address(base + o).value = v
+    if r32(0) & 0xffff != 0xaa52:
+        log('not a BCM43602 at ChipCommon; nothing changed'); sys.exit(1)
+
+    def pmu2():
+        w32(PMU_CC_ADDR, 2); return r32(PMU_CC_DATA)
+    show = lambda t: log(f'{t}: chipcontrol={r32(CHIPCTL):08x} gpioout={r32(GPIOOUT):08x} '
+                           f'gpioouten={r32(GPIOOUTEN):08x} pmu_chipctl[2]={pmu2():08x}')
+    show('before')
+    w32(CHIPCTL, r32(CHIPCTL) | 0x00400090)
+    w32(GPIOOUT, (r32(GPIOOUT) & ~0x7000) | 0x6000)
+    w32(GPIOOUTEN, r32(GPIOOUTEN) | 0x7000)
+    v = pmu2()
+    w32(PMU_CC_ADDR, 2); w32(PMU_CC_DATA, (v | (1 << 19)) & ~(1 << 30))
+    show('after ')
+finally:
+    if win_orig is not None:
+        wr(WIN, win_orig)
+    sysw(D + '/power/control', pc_orig)
+    if bound:
+        time.sleep(0.5)
+        sysw(DRV + '/bind', BDF)
+        log('brcmfmac rebound')

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Enable ASPM L1 on the link between a CPU root port and an Alpine Ridge upstream bridge
+# (8086:1578). The firmware forbids the kernel from managing ASPM (FADT), so set the bits
+# directly: root port first, then the bridge (PCIe order for enabling L1).
+# Called by udev on add (boot, and each tb-resume rescan) with the bridge name, e.g. 0000:04:00.0.
+d=$1
+rp=$(basename "$(dirname "$(readlink -f /sys/bus/pci/devices/$d)")")
+/usr/bin/setpci -s "$rp" CAP_EXP+10.w=0002:0003 && /usr/bin/setpci -s "$d" CAP_EXP+10.w=0002:0003
+/usr/bin/logger -t tb-aspm "L1 on $rp <-> $d: LnkCtl $(/usr/bin/setpci -s "$rp" CAP_EXP+10.w) $(/usr/bin/setpci -s "$d" CAP_EXP+10.w)"

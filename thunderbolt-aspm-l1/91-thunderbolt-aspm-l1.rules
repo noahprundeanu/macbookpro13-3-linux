@@ -1,0 +1,3 @@
+# Enable ASPM L1 on the links to the two Alpine Ridge upstream bridges (8086:1578),
+# at boot and again whenever the suspend hook re-adds them.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x1578", RUN+="/usr/local/sbin/tb-aspm-l1 %k"

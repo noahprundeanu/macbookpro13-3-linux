@@ -1,0 +1,25 @@
+#!/bin/bash
+modprobe acpi_call 2>/dev/null
+c(){ printf '%s\n' "$1" > /proc/acpi/call; }
+m(){ logger -p user.err "TBSTEP $1"; }
+case "$1" in
+pre)
+  m pre-start
+  for n in 06:00.0 7c:00.0; do
+    [ -e /sys/bus/pci/drivers/thunderbolt/0000:$n ] && echo 0000:$n > /sys/bus/pci/drivers/thunderbolt/unbind
+  done
+  for b in 04:00.0 7a:00.0; do
+    [ -e /sys/bus/pci/devices/0000:$b ] || continue
+    setpci -s $b 54c.l=00000005
+    ok=0; v=none
+    for i in $(seq 1 60); do v=$(setpci -s $b 548.l); [ $((0x$v & 0xff)) -eq 5 ] && { ok=1; break; }; sleep 0.01; done
+    m "go2sx $b ack=$ok 548=$v"
+    setpci -s $b 54c.l=00000000
+  done
+  for n in 1 2; do c "\\_SB.PCI0.PEG$n.UPSB.DSB0.NHI0.SXFP 0x0"; done
+  for f in /sys/bus/pci/devices/*/d3cold_allowed; do echo 0 > $f; done
+  m pre-done ;;
+post)
+  systemd-run --no-block --unit=tb-resume-$$ /usr/local/sbin/tb-resume
+  systemd-run --no-block --unit=tb-audio-$$ /usr/local/sbin/tb-audio ;;
+esac

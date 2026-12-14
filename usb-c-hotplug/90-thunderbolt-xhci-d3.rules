@@ -1,0 +1,3 @@
+# Alpine Ridge USB controllers (8086:15d4): keep their parent bridge out of D3cold
+# so a USB-C plug can wake the runtime-suspended controller. Runtime PM stays on.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x15d4", ATTR{d3cold_allowed}="0"

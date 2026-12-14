@@ -1,0 +1,6 @@
+#!/bin/bash
+d=/sys/bus/pci/drivers/snd_hda_intel
+echo 0000:00:1f.3 > $d/unbind
+modprobe -r snd_hda_codec_cs8409
+modprobe snd_hda_codec_cs8409
+echo 0000:00:1f.3 > $d/bind

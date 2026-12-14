@@ -1,0 +1,12 @@
+[Unit]
+Description=Power off the Radeon when booted on the Intel GPU
+ConditionKernelCommandLine=apple_gmux.force_igd=1
+After=sys-kernel-debug.mount systemd-modules-load.service
+Before=display-manager.service getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/radeon-off
+
+[Install]
+WantedBy=multi-user.target
