@@ -119,6 +119,11 @@ reboot
 Measured on battery at idle: 8.21 W, against 14.31 W with the Radeon powered. Suspend and resume work
 through the normal EFI-stub boot once the Radeon is off. A few visual artifacts appear during boot.
 
+**After using macOS.** macOS sets `gpu-power-prefs` back to the Radeon whenever it runs.
+`radeon-off.service` puts it back to Intel at the next Linux boot and logs it
+(`journalctl -b -t radeon-off`). The firmware reads the setting at power-on, so that first boot after macOS
+still runs on the Radeon; one reboot moves the panel back to Intel.
+
 **Fallback entry with the Radeon on** (for anything that needs the dGPU). Add to `/boot/limine.conf`;
 Limine's tools keep hand-made entries:
 

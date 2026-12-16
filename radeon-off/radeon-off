@@ -1,6 +1,20 @@
 #!/bin/sh
 # Power off the Radeon through vga_switcheroo (the gmux cuts its power) when the panel is on the
 # Intel GPU. Runs at boot before the graphical session, so the compositor never opens the Radeon.
+#
+# Also keeps Apple's gpu-power-prefs on Intel: macOS sets it back to the Radeon whenever it runs.
+# The firmware reads it at power-on, so a fix here takes effect from the next boot.
+V=/sys/firmware/efi/efivars/gpu-power-prefs-fa4ce28d-b62f-4c99-9cc3-6815686e30f9
+if [ "$(od -An -tx1 -j4 -N1 $V 2>/dev/null | tr -d ' ')" != 01 ]; then
+    # Apple's attributes (0x80000007) can't be written back, so delete and recreate with 0x7
+    [ -e $V ] && chattr -i $V && rm -f $V
+    if printf '\007\000\000\000\001\000\000\000' > $V; then
+        logger -t radeon-off "gpu-power-prefs was not set to Intel (macOS resets it); set back to Intel, reboot once to move the panel"
+    else
+        logger -t radeon-off "could not set gpu-power-prefs back to Intel"
+    fi
+fi
+
 S=/sys/kernel/debug/vgaswitcheroo/switch
 for i in $(seq 1 30); do [ -e $S ] && break; sleep 1; done
 [ -e $S ] || { logger -t radeon-off "no vga_switcheroo after 30 s"; exit 0; }
